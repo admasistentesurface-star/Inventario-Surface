@@ -5,10 +5,10 @@
  * en segundo plano. Sin señal, espera y se sube solo cuando vuelve.
  */
 const API_URL = 'https:' + String.fromCharCode(47, 47) + 'script.google.com/macros/s/AKfycbyXNamoz37LfEsn67XloeSKID490RBDJtJO9ZrYTswXYtp4bqABtJDuyFGOwMFijaoVLA/exec';
-const APP_VER = '2.25';
+const APP_VER = '2.27';
 const OFF = { en: true, snap: null, ST: {}, TOT: {}, FOTOS: {}, FT: {}, DET: {}, cola: [], sinc: false, tSnap: 0, dispositivo: '', timer: null };
 const LECTURAS = ['historial', 'porEstado', 'stockBajo', 'pendientes', 'listaProyectos', 'resumenProyecto', 'kardex',
-                  'listaKardex', 'resumenInicio', 'resumenProyectos', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'inventarioResumen', 'cargosResponsables', 'consumoMensual', 'reporteBajas', 'listaOC', 'sinMovimiento'];
+                  'listaKardex', 'resumenInicio', 'resumenProyectos', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'inventarioResumen', 'inventarioContable', 'cargosResponsables', 'consumoMensual', 'reporteBajas', 'listaOC', 'sinMovimiento'];
 
 /* ---------- Guardado en el celular ---------- */
 function lsGet(k){ try { const v = localStorage.getItem('inv3_' + k); return v ? JSON.parse(v) : null; } catch(e){ return null; } }

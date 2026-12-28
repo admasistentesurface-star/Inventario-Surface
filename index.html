@@ -446,7 +446,7 @@
     <div class="card">
       <h3>📄 Inventario</h3>
       <div class="ayuda" style="margin-top:0" id="invAyuda">Resumen por almacén en una sola hoja A4: familias, valor y productos principales. Incluye lo prestado.</div>
-      <div class="seg"><button id="invR" class="on" onclick="modoInventario('R')">Resumido (1 hoja)</button><button id="invC" onclick="modoInventario('C')">Completo</button></div>
+      <div class="seg"><button id="invR" class="on" onclick="modoInventario('R')">Resumido (1 hoja)</button><button id="invC" onclick="modoInventario('C')">Completo</button><button id="invF" onclick="modoInventario('F')">Contaduría</button></div>
       <select id="icFiltro" class="oculto" style="margin-top:8px" onfocus="opcionesInventario()" onclick="opcionesInventario()"><option value="*">Todo el inventario</option></select>
       <div class="acciones"><button class="btn sm pri" onclick="sacarInventario(false)">🖨️ Imprimir / PDF</button><button class="btn sm" onclick="sacarInventario(true)">⬇️ Excel</button></div>
     </div>
@@ -709,7 +709,7 @@
   <button class="btn peligro big" onclick="salir()">Cerrar sesión</button>
 </div></div>
 
-<script src="offline.js?v=2.25"></script>
+<script src="offline.js?v=2.27"></script>
 <script>
 /* ================= Configuración de tipos ================= */
 const BARRA = String.fromCharCode(47);
@@ -1906,15 +1906,78 @@ function encajarA4(html){
   const disp = 273 * 96 / 25.4 - 12, z = Math.min(1, disp / Math.max(1, h));
   imprimir(A4_CSS + `<div style="zoom:${z.toFixed(3)}">${html}</div>`);
 }
-/* v2.23: un solo botón de inventario con dos opciones */
+/* v2.27: inventario para Contaduría · 3 hojas (Resumen, Inventario, Máquinas y vehículos), sin préstamos, estados, ubicaciones ni proyectos */
+function resumenConta(r){
+  const f = {}; r.items.forEach(i => { const x = f[i.fam] || (f[i.fam] = {f: i.fam, n: 0, v: 0}); x.n++; x.v += i.v; });
+  const suma = (l, k) => Math.round(l.reduce((s, x) => s + (x[k] || 0), 0) * 100) / 100, g = [['Máquinas y equipos', r.maq.filter(m => m.tipo !== 'Vehículo')], ['Vehículos', r.maq.filter(m => m.tipo === 'Vehículo')]];
+  const de = (l, b) => l.filter(x => x.b === b);
+  return {fam: Object.keys(f).sort((a, b) => a.localeCompare(b)).map(k => f[k]), total: suma(r.items, 'v'),
+    maq: g.map(x => ({g: x[0], n: x[1].length, cu: suma(x[1], 'cu'), va: suma(x[1], 'va')})),
+    ref: de(r.items, 'Referencial').length, vref: suma(de(r.items, 'Referencial'), 'v'), sin: de(r.items, 'Sin costo').length, mref: de(r.maq, 'Referencial').length, msin: de(r.maq, 'Sin costo').length};
+}
+function notasConta(z){
+  return ['Productos en soles, sin IGV. Máquinas y vehículos en dólares: el costo de compra es el de la factura, con IGV.',
+    `Costo "Referencial": estimado con precio de mercado o de lista, sin comprobante propio. Son ${z.ref} productos por ${money(z.vref)}${z.mref ? ` y ${z.mref} máquinas` : ''}.`,
+    `Sin costo registrado: ${z.sin} productos y ${z.msin} máquinas o vehículos. Suman cero.`];
+}
+const fechaPe = f => String(f || '').slice(0, 10).split('-').reverse().join('/');
+function libroConta(r){
+  const z = resumenConta(r), U = XLSX.utils, wb = U.book_new(), cab = t => [['Grupo SURFACE'], [t], ['Al ' + fechaPe(r.fecha)], []], S2 = '#,##0.00', Q = '#,##0.###';
+  const hoja = (nombre, filas, anchos) => { const ws = U.aoa_to_sheet(filas); ws['!cols'] = anchos.map(w => ({wch: w})); U.book_append_sheet(wb, ws, nombre); return ws; };
+  const pon = (ws, col, fila, v, fm, f) => { const c = {t: 'n', v: v, z: fm}; if (f) c.f = f; ws[U.encode_cell({c: col, r: fila - 1})] = c; };
+  /* 1 Resumen */
+  const nI = r.items.length, nM = r.maq.length, a = cab('Inventario valorizado · resumen').concat([['Familia', 'Productos', 'Valor S/ sin IGV']], z.fam.map(x => [x.f, x.n, x.v]), [['TOTAL', nI, z.total], [],
+    ['Máquinas y vehículos', 'Cantidad', 'Costo de compra US$', 'Valor actual US$']], z.maq.map(x => [x.g, x.n, x.cu, x.va]), [['TOTAL', nM, 0, 0], [], ['Notas']], notasConta(z).map(t => [t]));
+  const w1 = hoja('Resumen', a, [34, 12, 22, 20]), f1 = 6, fT = f1 + z.fam.length, m1 = fT + 3, mT = m1 + z.maq.length;
+  z.fam.forEach((x, i) => pon(w1, 2, f1 + i, x.v, S2, `SUMIF(Inventario!$D$6:$D$${5 + nI},A${f1 + i},Inventario!$I$6:$I$${5 + nI})`));
+  pon(w1, 1, fT, nI, '0', `SUM(B${f1}:B${fT - 1})`); pon(w1, 2, fT, z.total, S2, `SUM(C${f1}:C${fT - 1})`);
+  z.maq.forEach((x, i) => { pon(w1, 2, m1 + i, x.cu, S2); pon(w1, 3, m1 + i, x.va, S2); });
+  pon(w1, 1, mT, nM, '0', `SUM(B${m1}:B${mT - 1})`);
+  [['cu', 2, 'C'], ['va', 3, 'D']].forEach(k => pon(w1, k[1], mT, z.maq.reduce((s, x) => s + x[k[0]], 0), S2, `SUM(${k[2]}${m1}:${k[2]}${mT - 1})`));
+  /* 2 Inventario */
+  const w2 = hoja('Inventario', cab('Inventario valorizado de productos').concat([['N°', 'Código', 'Descripción', 'Familia', 'Marca', 'Unidad', 'Cantidad', 'Costo unit. S/ sin IGV', 'Valor S/ sin IGV', 'Costo']],
+    r.items.map((i, k) => [k + 1, i.c, i.d, i.fam, i.mar, i.u, i.q, i.cp, i.v, i.b]), [['', '', 'TOTAL', '', '', '', '', '', z.total, '']]), [6, 11, 70, 24, 18, 9, 11, 20, 18, 13]);
+  r.items.forEach((i, k) => { const n = 6 + k; pon(w2, 6, n, i.q, Q); pon(w2, 7, n, i.cp, '#,##0.00##'); pon(w2, 8, n, i.v, S2, `ROUND(G${n}*H${n},2)`); });
+  pon(w2, 8, 6 + nI, z.total, S2, `SUM(I6:I${5 + nI})`); w2['!autofilter'] = {ref: `A5:J${5 + nI}`};
+  /* 3 Máquinas */
+  const w3 = hoja('Máquinas y vehículos', cab('Máquinas y vehículos').concat([['N°', 'Código', 'Descripción', 'Tipo', 'Marca', 'Modelo', 'Serie', 'Fecha de compra', 'Proveedor', 'Factura', 'Costo de compra US$', 'Depreciación %', 'Valor actual US$', 'Costo']],
+    r.maq.map((m, k) => [k + 1, m.c, m.n, m.tipo, m.mar, m.mod, m.ser, fechaPe(m.fc), m.prov, m.fac, m.cu || '', m.dep || '', m.va || m.dep ? m.va : '', m.b]), [['', '', 'TOTAL']]), [6, 10, 60, 18, 18, 28, 22, 15, 34, 26, 20, 14, 17, 13]);
+  r.maq.forEach((m, k) => { if (m.cu) pon(w3, 10, 6 + k, m.cu, S2); if (m.va || m.dep){ pon(w3, 11, 6 + k, m.dep, '0.0#'); pon(w3, 12, 6 + k, m.va, S2); } });
+  [['cu', 10, 'K'], ['va', 12, 'M']].forEach(k => pon(w3, k[1], 6 + nM, z.maq.reduce((s, x) => s + x[k[0]], 0), S2, `SUM(${k[2]}6:${k[2]}${5 + nM})`));
+  w3['!autofilter'] = {ref: `A5:N${5 + nM}`};
+  return wb;
+}
+async function inventarioContaduria(excel){
+  try {
+    toast('Preparando inventario…');
+    const r = await api('inventarioContable'), z = resumenConta(r), n = 'Inventario valorizado ' + fechaPe(r.fecha).replace(/\//g, '-');
+    if (excel){
+      if (typeof XLSX === 'undefined') await cargarScript(LIB_XLSX);
+      bajarBlob(new Blob([XLSX.write(libroConta(r), { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), n + '.xlsx');
+      return toast('⬇️ Excel descargado: <b>' + esc(n) + '.xlsx</b>');
+    }
+    const us = v => v ? 'US$ ' + fmtN(v) : '—', gr = {}; r.items.forEach(i => (gr[i.fam] = gr[i.fam] || []).push(i));
+    imprimir(IC_CSS + `<div class="ic"><h1>Grupo SURFACE · Inventario valorizado</h1><div class="sub">Al ${fechaPe(r.fecha)} · ${r.items.length} productos · ${money(z.total)} sin IGV</div>
+      <table><colgroup><col style="width:15mm"><col><col style="width:22mm"><col style="width:20mm"><col style="width:20mm"><col style="width:22mm"></colgroup>
+      <thead><tr><th>Código</th><th>Descripción</th><th>Marca</th><th class="n">Cantidad</th><th class="n">Costo unit.</th><th class="n">Valor</th></tr></thead>
+      <tbody>${z.fam.map(f => `<tr class="g"><td colspan="5">${esc(f.f)} · ${f.n}</td><td class="n">${money(f.v)}</td></tr>` + gr[f.f].map(i => `<tr><td>${esc(i.c)}</td><td>${esc(i.d)}</td><td>${esc(i.mar)}</td><td class="n">${fmtN(i.q)} ${esc(i.u)}</td><td class="n">${i.cp ? money(i.cp) + (i.b === 'Referencial' ? ' *' : '') : '—'}</td><td class="n">${i.v ? money(i.v) : '—'}</td></tr>`).join('')).join('')}
+      <tr class="g"><td colspan="5">TOTAL PRODUCTOS (S/ sin IGV)</td><td class="n">${money(z.total)}</td></tr></tbody></table>
+      <table style="margin-top:8px"><colgroup><col style="width:15mm"><col><col style="width:22mm"><col style="width:30mm"><col style="width:22mm"><col style="width:22mm"></colgroup>
+      <thead><tr><th>Código</th><th>Máquinas y vehículos</th><th>Compra</th><th>Factura</th><th class="n">Costo</th><th class="n">Valor actual</th></tr></thead>
+      <tbody>${r.maq.map(m => `<tr><td>${esc(m.c)}</td><td>${esc(m.n)}</td><td>${esc(fechaPe(m.fc))}</td><td>${esc(m.fac)}</td><td class="n">${us(m.cu)}${m.b === 'Referencial' ? ' *' : ''}</td><td class="n">${m.va || m.dep ? 'US$ ' + fmtN(m.va) : '—'}</td></tr>`).join('')}
+      <tr class="g"><td colspan="4">TOTAL MÁQUINAS Y VEHÍCULOS (US$)</td>${['cu', 'va'].map(k => `<td class="n">${us(Math.round(z.maq.reduce((s, x) => s + x[k], 0) * 100) / 100)}</td>`).join('')}</tr></tbody></table>
+      <div class="sub" style="margin-top:6px">* Costo referencial.<br>${notasConta(z).map(esc).join('<br>')}</div></div>`);
+  } catch(e){ toast('⚠️ ' + esc(e.message), true); }
+}
+/* v2.23: un solo botón de inventario · v2.27: con tres opciones */
 let INV_MODO = 'R';
 function modoInventario(m){
-  INV_MODO = m; $('invR').classList.toggle('on', m === 'R'); $('invC').classList.toggle('on', m === 'C');
-  $('icFiltro').classList.toggle('oculto', m === 'R'); if (m === 'C') opcionesInventario();
-  $('invAyuda').textContent = m === 'R' ? 'Resumen por almacén en una sola hoja A4: familias, valor y productos principales. Incluye lo prestado.'
+  INV_MODO = m; $('invR').classList.toggle('on', m === 'R'); $('invC').classList.toggle('on', m === 'C'); $('invF').classList.toggle('on', m === 'F');
+  $('icFiltro').classList.toggle('oculto', m !== 'C'); if (m === 'C') opcionesInventario();
+  $('invAyuda').textContent = m === 'F' ? 'Para informes financieros: cantidad, costo y valor de cada producto, más máquinas y vehículos. No muestra préstamos, estados, ubicaciones ni proyectos.' : m === 'R' ? 'Resumen por almacén en una sola hoja A4: familias, valor y productos principales. Incluye lo prestado.'
     : 'Producto por producto, agrupado por ubicación. Con “Todo el inventario” salen al final los prestados y las máquinas.';
 }
-function sacarInventario(excel){ return INV_MODO === 'C' ? inventarioCompleto(excel) : inventarioA4(excel); }
+function sacarInventario(excel){ return INV_MODO === 'F' ? inventarioContaduria(excel) : INV_MODO === 'C' ? inventarioCompleto(excel) : inventarioA4(excel); }
 async function inventarioA4(excel){
   try {
     toast('Preparando inventario…');
@@ -2091,16 +2154,17 @@ const IC_CSS = `<style>.ic{font:8.5px/1.25 Arial,sans-serif!important;color:#000
   .ic th,.ic td{border:0!important;border-bottom:1px solid #ccc!important;padding:1.5px 3px!important;font-size:8.5px!important;line-height:1.25!important;color:#000!important;overflow-wrap:anywhere;word-break:break-word;vertical-align:top;height:auto!important}
   .ic th{background:#eee!important;font-weight:bold!important;border-bottom:1px solid #888!important}.ic thead{display:table-header-group}.ic tr{break-inside:avoid}
   .ic .n{text-align:right!important;white-space:nowrap}.ic .g td{background:#f3f0ff!important;font-weight:bold!important;border-bottom:1px solid #888!important}</style>`;
+const zonaNom = c => { const u = S.ubicaciones.find(x => x.c === c); return u ? (/^General/.test(u.d) ? u.a.split(' · ')[0] : u.d) : ''; };
 async function inventarioCompleto(excel){
   const f = $('icFiltro').value || '*';
   try {
     toast('Preparando inventario…');
     const r = await api('stockPorUbicacion', f);
     const tit = 'Inventario ' + (f === '*' ? 'completo' : f);
-    if (excel) return exportar(tit, ['Ubicación', 'Código', 'Producto', 'Familia', 'Estado', 'Cantidad', 'Unidad', 'Costo unit. sin IGV', 'Valor sin IGV', 'Responsable / proyecto'],
+    if (excel) return exportar(tit, ['Ubicación', 'Código', 'Producto', 'Familia', 'Estado', 'Cantidad', 'Unidad', 'Costo unit. sin IGV', 'Valor sin IGV', 'Responsable / proyecto', 'Compra US$', 'Valor actual US$'],
       r.items.map(i => [i.ub, i.c, i.d, i.fam, EST[i.e] || i.e, i.q, i.u, i.cp, i.v, ''])
         .concat((r.fuera || []).map(i => ['Prestado (fuera)', i.c, i.d, i.fam, 'Prestado desde ' + i.f, i.q, i.u, i.cp, i.v, [i.resp, i.pry].filter(Boolean).join(' · ')]))
-        .concat((r.maq || []).map(m => [m.ub || 'sin zona', m.c, m.n + (m.mar ? ' · ' + m.mar : '') + (m.mod ? ' ' + m.mod : '') + (m.ser ? ' · ' + m.ser : ''), 'Máquina / vehículo · ' + (m.tipo || ''), EST_MAQ[m.est] || m.est, 1, 'UND', '', '', m.cu ? 'Compra US$ ' + m.cu : ''])), tit);
+        .concat((r.maq || []).map(m => [zonaNom(m.ub) || (m.tipo === 'Vehículo' ? 'Vehículos' : ''), m.c, m.n + (m.mar ? ' · ' + m.mar : '') + (m.mod ? ' ' + m.mod : '') + (m.ser ? ' · ' + m.ser : ''), 'Máquina / vehículo · ' + (m.tipo || ''), EST_MAQ[m.est] || m.est, 1, 'UND', '', '', '', m.cu || '', m.va || ''])), tit);
     const g = {}; r.items.forEach(i => (g[i.ub] = g[i.ub] || []).push(i));
     const nom = c => { const u = S.ubicaciones.find(x => x.c === c); return u ? c + ' · ' + u.a + ' · ' + u.d : c; };
     imprimir(IC_CSS + `<div class="ic"><h1>${esc(tit)}</h1><div class="sub">${new Date().toLocaleString('es-PE')} · ${esc(S.u)} · ${new Set(r.items.map(i => i.c)).size} productos · ${money(r.valor)} sin IGV</div>
@@ -2110,9 +2174,9 @@ async function inventarioCompleto(excel){
         g[ub].map(i => `<tr><td>${esc(i.c)}</td><td>${esc(i.d)}</td><td>${esc(i.fam)}</td><td>${esc(i.e === 'DISPONIBLE' ? '' : (EST[i.e] || i.e))}</td><td class="n">${fmtN(i.q)} ${esc(i.u)}</td><td class="n">${i.cp ? money(i.cp) : '—'}</td><td class="n">${i.v ? money(i.v) : '—'}</td></tr>`).join('')).join('')}
       ${(r.fuera || []).length ? `<tr class="g"><td colspan="7">📤 Prestado / en uso fuera del almacén · ${r.fuera.length} ítems · ${money(r.valorFuera)}</td></tr>` +
         r.fuera.map(i => `<tr><td>${esc(i.c)}</td><td>${esc(i.d)}</td><td colspan="2">${esc([i.resp, i.pry, 'desde ' + i.f].filter(Boolean).join(' · '))}</td><td class="n">${fmtN(i.q)} ${esc(i.u)}</td><td class="n">${i.cp ? money(i.cp) : '—'}</td><td class="n">${i.v ? money(i.v) : '—'}</td></tr>`).join('') : ''}
-      ${(r.maq || []).length ? `<tr class="g"><td colspan="7">⚙️ Máquinas y vehículos · ${r.maq.length} (valor en Maquinarias, en US$)</td></tr>` +
-        r.maq.map(m => `<tr><td>${esc(m.c)}</td><td>${esc(m.n)}${m.mar || m.mod ? ' · ' + esc([m.mar, m.mod].filter(Boolean).join(' ')) : ''}${m.ser ? ' · ' + esc(m.ser) : ''}</td><td>${esc(m.tipo)}</td><td>${esc(m.ub || 'sin zona')}</td><td colspan="2">${esc((EST_MAQ[m.est] || m.est).replace(/^\S+\s/, ''))}</td><td class="n">${m.cu ? 'US$ ' + fmtN(m.cu) : '—'}</td></tr>`).join('') : ''}</tbody></table>
-      ${f === '*' ? `<div class="sub" style="margin-top:6px">Total en almacenes ${money(r.valor)} · prestado ${money(r.valorFuera || 0)} · sin IGV. Las máquinas y vehículos se valorizan aparte en Maquinarias.</div>` : ''}</div>`);
+      ${(r.maq || []).length ? `<tr class="g"><td colspan="7">⚙️ Máquinas y vehículos · ${r.maq.length} · costo de compra US$ ${fmtN(Math.round(r.maq.reduce((s, m) => s + (m.cu || 0), 0) * 100) / 100)}</td></tr>` +
+        r.maq.map(m => `<tr><td>${esc(m.c)}</td><td>${esc(m.n)}${m.mar || m.mod ? ' · ' + esc([m.mar, m.mod].filter(Boolean).join(' ')) : ''}${m.ser ? ' · ' + esc(m.ser) : ''}</td><td>${esc(m.tipo)}</td><td>${esc(zonaNom(m.ub))}</td><td colspan="2">${esc((EST_MAQ[m.est] || m.est).replace(/^\S+\s/, ''))}</td><td class="n">${m.cu ? 'US$ ' + fmtN(m.cu) : '—'}</td></tr>`).join('') : ''}</tbody></table>
+      ${f === '*' ? `<div class="sub" style="margin-top:6px">Total en almacenes ${money(r.valor)} · prestado ${money(r.valorFuera || 0)} · sin IGV. Las máquinas y vehículos van aparte, en dólares.</div>` : ''}</div>`);
   } catch(e){ toast('⚠️ ' + esc(e.message), true); }
 }
 function opcionesInventario(){
