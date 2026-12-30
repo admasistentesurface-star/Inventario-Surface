@@ -208,6 +208,11 @@
   .rapidos button{background:var(--card2);border:1px solid var(--line2);color:#fff;border-radius:14px;padding:10px 2px;font-size:11.5px;cursor:pointer;min-width:0}.rapidos button b{display:block;font-size:20px;margin-bottom:3px}
   body.solo-consulta:not(.operario) .rapidos [data-r]{display:none}body.operario .rapidos [data-r="n"]{display:none}
   body.solo-consulta .rapidos{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+  .afgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:9px;margin-bottom:12px}
+  .afcard{background:var(--card2);border:1px solid var(--line2);border-radius:14px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;min-width:0}
+  .afcard .im{height:118px;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;font-size:28px}.afcard .im img{width:100%;height:100%;object-fit:contain;background:#fff}
+  .afcard .tx{padding:8px 10px 10px;display:flex;flex-direction:column;gap:4px;flex:1}.afcard .cd{font-size:11.5px;color:var(--muted)}
+  .afcard .ds{font-size:13.5px;line-height:1.28;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.afcard .es{font-size:12.5px;line-height:1.3}.afcard .es+.cd{margin-top:auto}
   .repmenu{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:9px}
   .repbtn{background:var(--card);border:1px solid var(--line2);color:#fff;border-radius:16px;padding:14px 12px;text-align:left;cursor:pointer}.repbtn b{font-size:24px;display:block;margin-bottom:6px}.repbtn span{display:block;font-weight:600;font-size:15px}.repbtn small{color:var(--muted);font-size:12px}
   .cgp summary{cursor:pointer;list-style:none}.cgp summary::-webkit-details-marker{display:none}
@@ -303,6 +308,7 @@
       </div>
       <div id="sugerencias" class="sug oculto"></div>
       <div id="prodCard" class="prod oculto"></div>
+      <div id="avisoAF" class="aviso error oculto"></div>
       <button id="btnNuevoProd" class="btn tq" style="margin-top:10px;width:100%" onclick="abrirNuevoProducto('')">＋ Producto nuevo</button>
     </div>
 
@@ -405,7 +411,14 @@
 
   <!-- ===== MÁQUINAS ===== -->
   <section id="vMaquinas" class="vista">
-    <h2>Máquinas</h2>
+    <h2 id="actTit">Activos</h2>
+    <button id="actVolver" class="btn sm oculto" style="margin-bottom:10px" onclick="volverActivos()">← Volver</button>
+    <div id="actMenu" class="repmenu">
+      <button class="repbtn" onclick="abrirActivos('M')"><b>🛠️</b><span>Máquinas y vehículos</span><small id="actNMaq">Impresoras, láser, camionetas y su mantenimiento</small></button>
+      <button class="repbtn" onclick="abrirActivos('F')"><b>🪑</b><span>Activos fijos</span><small>Computadoras, televisores, muebles y herramientas</small></button>
+    </div>
+    <div id="actFij" class="oculto"></div>
+    <div id="actMaq" class="oculto">
     <div class="fila" style="margin-bottom:12px">
       <button class="btn pri" onclick="abrirMaquina()">＋ Nueva máquina</button>
       <button class="btn peligro" onclick="abrirOrden('CORRECTIVO')">⚠️ Reportar avería</button>
@@ -416,6 +429,7 @@
     <div class="card"><h3>Equipos por zona</h3><div id="mValor"></div><div id="mLista"><div class="ayuda">Cargando…</div></div>
       <div class="acciones"><button class="btn sm" onclick="abrirOrden('PREVENTIVO')">🛠️ Iniciar mantenimiento</button>
         <button class="btn sm" onclick="imprimirPrograma()">🖨️ Imprimir programa</button></div></div>
+    </div>
   </section>
 
   <!-- ===== REPORTES ===== -->
@@ -492,7 +506,7 @@
   <button data-v="vRegistrar" onclick="ir(this)"><b>➕</b>Registrar</button>
   <button data-v="vConsultar" onclick="ir(this)"><b>🔎</b>Consultar</button>
   <button data-v="vProyectos" onclick="ir(this)"><b>📁</b>Proyectos</button>
-  <button data-v="vMaquinas" onclick="ir(this)"><b>🛠️</b>Máquinas</button>
+  <button data-v="vMaquinas" onclick="ir(this)"><b>🏢</b>Activos</button>
   <button data-v="vReportes" onclick="ir(this)"><b>📊</b>Reportes</button>
 </nav>
 </div>
@@ -538,11 +552,19 @@
     <div><label for="npCostoIgv">Con IGV (S/)</label><input id="npCostoIgv" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" oninput="costoDesde('con')"></div>
   </div>
   <div class="ayuda" id="npCostoAyuda">Valor de compra por cada unidad en que se cuenta. Escribe solo uno de los dos (con punto o coma decimal) y el otro se calcula solo.</div>
+  <label for="npAF">¿Es activo fijo?</label><select id="npAF"><option value="">No, se consume</option><option value="P">Sí, prestable (sale y vuelve)</option><option value="F">Sí, de uso fijo (no sale ni se presta)</option></select>
   <label for="npNotas">Notas</label><input id="npNotas" placeholder="Opcional">
   <div id="npActivoBox" class="oculto"><label><input id="npActivo" type="checkbox" style="width:auto;margin-right:8px">Producto activo</label></div>
   <button id="npGuardar" class="btn pri big" onclick="guardarProducto()">Crear producto</button>
 </div></div>
 
+<!-- v2.28: precio corregido → proyectos -->
+<div id="mCostos" class="modal oculto"><div class="caja">
+  <div class="cab"><h3 style="margin:0">💰 ¿Corregir también los proyectos?</h3><button class="btn sm" onclick="cerrarModal('mCostos')">Ahora no</button></div>
+  <div id="cpCuerpo"></div>
+  <button class="btn pri big" onclick="guardarCostosPry()">Guardar</button>
+</div></div>
+<datalist id="dlResp"></datalist>
 <!-- Proyecto nuevo -->
 <div id="mPry" class="modal oculto"><div class="caja">
   <div class="cab"><h3 style="margin:0">Nuevo proyecto</h3><button class="btn sm" onclick="cerrarModal('mPry')">Cerrar</button></div>
@@ -709,7 +731,7 @@
   <button class="btn peligro big" onclick="salir()">Cerrar sesión</button>
 </div></div>
 
-<script src="offline.js?v=2.27"></script>
+<script src="offline.js?v=2.28"></script>
 <script>
 /* ================= Configuración de tipos ================= */
 const BARRA = String.fromCharCode(47);
@@ -822,7 +844,7 @@ async function recargarDatos(){
 
 function cargarDatos(r){
   S.u = r.usuario; S.productos = r.productos.concat(productosEnCola().filter(p => !r.productos.some(x => x.c === p.c))); S.ubicaciones = r.ubicaciones; S.familias = r.familias;
-  S.proyectos = r.proyectos; S.areas = r.areas; S.unidades = r.unidades; S.cfg = r.cfg;
+  S.proyectos = r.proyectos; S.areas = r.areas; S.unidades = r.unidades; S.cfg = r.cfg; S.responsables = r.responsables || []; S.afLista = null; S.af = null; setTimeout(pintarResponsables, 0);
   aplicarRol(r);
   indexar();
   $('arranque').style.display = 'none';
@@ -910,7 +932,7 @@ function ir(b){
   document.querySelectorAll('.vista').forEach(v => v.classList.toggle('on', v.id === b.dataset.v));
   if (b.dataset.v === 'vInicio') cargarInicio();
   if (b.dataset.v === 'vProyectos') cargarProyectos();
-  if (b.dataset.v === 'vMaquinas') cargarMaquinas();
+  if (b.dataset.v === 'vMaquinas') abrirActivos('');
   if (b.dataset.v === 'vReportes') abrirReporte(-1);
   window.scrollTo(0, 0);
 }
@@ -935,7 +957,7 @@ function pintarInicio(r){
       <h3>🛠️ Mantenimiento</h3>
       ${mt.averiadas.map(m => `<div class="item"><span class="badge AVERIADA">🔴 Averiada</span> <b>${esc(m.n)}</b> <span class="meta">${esc(m.c)}</span></div>`).join('')}
       ${mt.planes.slice(0, 6).map(htmlAlertaPlan).join('')}
-      <button class="btn sm" style="margin-top:8px" onclick="ir('vMaquinas')">Ver máquinas</button></div>` : '';
+      <button class="btn sm" style="margin-top:8px" onclick="ir('vMaquinas');abrirActivos('M')">Ver máquinas</button></div>` : '';
     $('iniUltimos').innerHTML = r.ultimos.length ? r.ultimos.map(m => htmlMov(m, false)).join('') : '<div class="ayuda">Aún no hay movimientos.</div>';
   }
 }
@@ -1024,7 +1046,9 @@ function pintarEquiv(){
 function buscarLocal(txt){
   const t = norm(txt).split(/\s+/).filter(Boolean);
   if (!t.length) return [];
-  return S.productos.filter(p => t.every(w => p._n.indexOf(w) >= 0)).sort((a, b) => (a.act === false) - (b.act === false) || a.d.localeCompare(b.d)).slice(0, 60);
+  /* v2.28: los inactivos se ocultan (salvo que no haya otro resultado o aún tengan stock) */
+  const hay = S.productos.filter(p => t.every(w => p._n.indexOf(w) >= 0)), act = hay.filter(p => p.act !== false || stockTotalLocal(p.c) > 0);
+  return (act.length ? act : hay).sort((a, b) => (a.act === false) - (b.act === false) || a.d.localeCompare(b.d)).slice(0, 60);
 }
 function pintarSugerencias(box, lista, onPick){
   if (!lista.length){ box.classList.add('oculto'); return; }
@@ -1137,7 +1161,7 @@ function abrirDet(c){
   $('dtMed').value = d.med || ''; $('dtPeso').value = d.peso || ''; $('dtCol').value = d.col || ''; $('dtEf').value = d.ef || ''; $('dtResp').value = d.resp || '';
   const l = lugaresDe(c), cu = cargosDe(c);   /* v2.25: responsable distinto en cada lugar */
   $('dtLug').innerHTML = l.length > 1 || Object.keys(cu).length ? `<label>Responsable por lugar (opcional)</label><div class="ayuda" style="margin-top:0">Solo si lo de un lugar lo tiene otra persona. Vacío = vale el general.</div>` +
-    l.map(x => `<div class="fila" style="align-items:center;margin-top:6px"><div class="meta" style="flex:0 0 42%">📍 ${esc(x.u)} · ${fmtN(x.q)}</div><input class="dtUb" data-u="${esc(x.u)}" value="${esc(cu[x.u] || '')}" placeholder="Ej. Ronald y Luis" maxlength="80"></div>`).join('') : '';
+    l.map(x => `<div class="fila" style="align-items:center;margin-top:6px"><div class="meta" style="flex:0 0 42%">📍 ${esc(x.u)} · ${fmtN(x.q)}</div><input class="dtUb" data-u="${esc(x.u)}" value="${esc(cu[x.u] || '')}" placeholder="Ej. Ronald y Luis" maxlength="80" list="dlResp"></div>`).join('') : '';
   abrirModal('mDet');
 }
 function cargosDe(c){ return ((OFF.snap && OFF.snap.cargosUb) || {})[c] || {}; }
@@ -1148,6 +1172,7 @@ function lugaresDe(c){
 }
 async function guardarDetUI(){
   const c = S.dtCod;
+  for (const i of [$('dtResp'), ...document.querySelectorAll('#dtLug .dtUb')]){ const v = personaOk(i.value); if (v == null){ i.focus(); return; } i.value = v; }
   try {
     for (const i of document.querySelectorAll('#dtLug .dtUb')){
       const v = i.value.trim(); if (v === (cargosDe(c)[i.dataset.u] || '')) continue;
@@ -1193,7 +1218,7 @@ function autoUbicacion(){
   else if (!sale && S.prod.ubh && !$('ubic').value) $('ubic').value = S.prod.ubh;
 }
 function actualizarProductoUI(){
-  const p = S.prod, T = TIPOS[S.tipo];
+  const p = S.prod, T = TIPOS[S.tipo]; pintarAvisoAF(); pintarResponsables();
   vis('bPres', p && p.pres && p.fac && T.pres);
   pintarEquiv();
   /* Chips con lugares donde hay stock */
@@ -1220,7 +1245,7 @@ function abrirNuevoProducto(codigo, desc){
   $('npDesc').value = desc || ''; $('npFam').value = ''; $('npClase').value = ''; $('npMarca').value = '';
   $('npUnidad').value = 'UND'; $('npPres').value = ''; $('npFac').value = ''; vis('npFacBox', false);
   $('npUbic').value = $('ubic').value || ''; $('npMin').value = ''; $('npKdx').value = 'NO';
-  $('npBar').value = codigo || ''; $('npNotas').value = ''; vis('npActivoBox', false); ponerCosto(0);
+  $('npAF').value = ''; $('npBar').value = codigo || ''; $('npNotas').value = ''; vis('npActivoBox', false); ponerCosto(0);
   abrirModal('mProd'); setTimeout(() => $('npDesc').focus(), 60);
 }
 function abrirEditarProducto(c){
@@ -1232,7 +1257,7 @@ function abrirEditarProducto(c){
   $('npClase').value = p.cla; $('npMarca').value = p.mar; $('npUnidad').value = p.u; $('npPres').value = p.pres;
   $('npFac').value = p.fac || ''; vis('npFacBox', !!p.pres); actualizarLblFac();
   $('npUbic').value = p.ubh; $('npMin').value = p.min || ''; $('npKdx').value = p.kdx || 'NO';
-  $('npBar').value = p.bar; $('npNotas').value = p.notas || ''; $('npActivo').checked = p.act !== false; vis('npActivoBox', true); ponerCosto(p.cp);
+  $('npAF').value = p.af || ''; $('npBar').value = p.bar; $('npNotas').value = p.notas || ''; $('npActivo').checked = p.act !== false; vis('npActivoBox', true); ponerCosto(p.cp);
   abrirModal('mProd');
 }
 /* v2.8.1: el costo se escribe como texto (acepta 31,90 o 31.90) y se guarda el valor exacto sin IGV */
@@ -1287,7 +1312,7 @@ async function guardarProducto(){
   S.ocupado = true;
   const d = {descripcion: $('npDesc').value, familia: $('npFam').value, clase: $('npClase').value, marca: $('npMarca').value,
     unidad: $('npUnidad').value, presentacion: $('npPres').value, factor: $('npFac').value, ubicHabitual: $('npUbic').value,
-    minimo: $('npMin').value, kardex: $('npKdx').value, codBarras: $('npBar').value, notas: $('npNotas').value, activo: $('npActivo').checked};
+    minimo: $('npMin').value, kardex: $('npKdx').value, codBarras: $('npBar').value, notas: $('npNotas').value, activoFijo: $('npAF').value, activo: $('npActivo').checked};
   if (S.costoTocado){
     const c = S.costoExacto;
     if (c != null && isNaN(c)){ toast('⚠️ Revisa el costo: escribe solo números, por ejemplo 31,90', true); S.ocupado = false; return; }
@@ -1297,13 +1322,14 @@ async function guardarProducto(){
   }
   try {
     if (S.editando && esProvisional(S.editando)) throw new Error('Este producto aún no se sube a la hoja. Podrás editarlo cuando tenga su código definitivo.');
+    const cpAnt = S.editando ? +(S.porCodigo[S.editando.toUpperCase()] || {}).cp || 0 : 0;
     const p = S.editando ? await api('editarProducto', S.editando, d) : await api('crearProducto', d);
     const i = S.productos.findIndex(x => x.c === p.c);
     if (i >= 0) S.productos[i] = p; else S.productos.push(p);
     indexar(); cerrarModal('mProd');
     if (d.costo != null && !p.tmp && Math.abs((+p.cp || 0) - (+d.costo || 0)) > 0.005){ toast('⚠️ Se guardó todo menos el costo: falta pegar el código v2.8 en Apps Script (ver LEEME).', true); if (S.editando && $('vConsultar').classList.contains('on')) consultar(p.c); return; }
     toast(p.tmp ? '📴 Creado sin conexión con código provisional <b>' + esc(p.c) + '</b>. Al subir recibe su código definitivo.' : (S.editando ? '✅ Guardado: ' : '✅ Creado: ') + esc(p.c));
-    if (S.editando){ if ($('vConsultar').classList.contains('on')) consultar(p.c); }
+    if (S.editando){ if ($('vConsultar').classList.contains('on')) consultar(p.c); if (d.costo != null) preguntarProyectos(p.c, cpAnt, +p.cp || 0); }
     else { ir('vRegistrar'); elegirProducto(p); }
   } catch(e){ toast('⚠️ ' + esc(e.message), true); }
   finally { S.ocupado = false; }
@@ -1337,6 +1363,8 @@ async function guardar(){
   if (S.ocupado) return;
   if (!S.prod){ toast('Primero escanea o elige un producto.', true); $('codigo').focus(); return; }
   if (S.operario && (TIPOS_OPERARIO.indexOf(S.tipo) < 0 || !(/^HER-/i.test(S.prod.c) || /herramienta/i.test(S.prod.fam || '')))){ toast('Tu usuario de taller solo registra préstamos y devoluciones de herramientas.', true); return; }
+  const noSale = activoNoSale(S.prod, S.tipo); if (noSale){ toast('🔒 ' + esc(noSale), true); return; }
+  if (S.tipo !== 'ENTRADA' && TIPOS[S.tipo].resp){ const per = personaOk($('resp').value); if (per == null){ $('resp').focus(); return; } $('resp').value = per; }
   const T = TIPOS[S.tipo];
   let cant = parseFloat(String($('cant').value).replace(',', '.'));
   if (isNaN(cant)){ toast('Escribe la cantidad.', true); return; }
@@ -1381,7 +1409,9 @@ function abrirNuevoProyecto(desdeRegistrar){
   $('prIni').value = hoyISO(); abrirModal('mPry'); setTimeout(() => $('prNombre').focus(), 60);
 }
 async function guardarProyecto(){
-  if (S.ocupado) return; S.ocupado = true;
+  if (S.ocupado) return;
+  const per = personaOk($('prResp').value); if (per == null) return; $('prResp').value = per;
+  S.ocupado = true;
   try {
     const p = await api('crearProyecto', {nombre: $('prNombre').value, cliente: $('prCliente').value, responsable: $('prResp').value,
       inicio: $('prIni').value, fin: $('prFin').value, notas: $('prNotas').value});
@@ -1620,14 +1650,15 @@ async function consultar(txt){
     const p = r.producto; S.qCod = p.c;
     const foto = fotoDe(p.c);
     const vc = S.cat && S.desdeCat === p.c;
-    out.innerHTML = (vc ? `<button class="btn sm" style="margin-bottom:10px" onclick="volverCategoria()">← Volver a ${esc(S.cat === '*' ? 'todas las categorías' : S.cat)}</button>` : '') + `<div class="card">${foto ? `<img class="ffoto" src="${foto}" alt="" onclick="verFoto('${esc(p.c)}')">` : ''}${htmlGaleria(p.c)}<div class="meta">${esc(p.c)} · ${esc(p.fam)}${p.cla ? ' · ' + esc(p.cla) : ''}${p.mar ? ' · ' + esc(p.mar) : ''}${p.act === false ? ' · <b>INACTIVO</b>' : ''}</div>
+    out.innerHTML = (S.desdeAf === p.c ? '<button class="btn sm" style="margin-bottom:10px" onclick="volverDeActivo()">← Volver a Activos fijos</button>' : '') + (vc ? `<button class="btn sm" style="margin-bottom:10px" onclick="volverCategoria()">← Volver a ${esc(S.cat === '*' ? 'todas las categorías' : S.cat)}</button>` : '') + `<div class="card">${foto ? `<img class="ffoto" src="${foto}" alt="" onclick="verFoto('${esc(p.c)}')">` : ''}${htmlGaleria(p.c)}<div class="meta">${esc(p.c)} · ${esc(p.fam)}${p.cla ? ' · ' + esc(p.cla) : ''}${p.mar ? ' · ' + esc(p.mar) : ''}${p.act === false ? ' · <b>INACTIVO</b>' : ''}</div>
       <h3 style="font-size:18px;margin:2px 0 8px">${esc(p.d)}</h3>
       <div class="kpis" style="grid-template-columns:repeat(4,1fr);margin:0 0 8px">
-        <div class="kpi"><div class="v">${fmtN(r.tot.DISPONIBLE)}</div><div class="l">Disponible</div></div>
+        <div class="kpi"><div class="v">${fmtN(r.tot.DISPONIBLE)}</div><div class="l">${p.af === 'F' ? 'Asignado' : 'Disponible'}</div></div>
         <div class="kpi"><div class="v">${fmtN(r.enUso)}</div><div class="l">En uso</div></div>
         <div class="kpi"><div class="v">${fmtN(r.tot.REVISION)}</div><div class="l">Revisión</div></div>
         <div class="kpi"><div class="v">${fmtN(r.tot.VENTA)}</div><div class="l">Para venta</div></div></div>
       <div class="meta">Se cuenta en ${esc(p.u)}${p.pres ? ` · viene en ${esc(p.pres)} x ${fmtN(p.fac)}` : ''}${p.ubh ? ' · habitual: ' + esc(p.ubh) : ''}</div>
+      ${htmlTipoAF(p)}
       ${r.bajo ? `<div class="aviso error">Stock bajo: hay ${fmtN(r.tot.DISPONIBLE)} disponibles y el mínimo es ${fmtN(p.min)}.</div>` : ''}
       <table style="margin-top:8px"><tr><th>Ubicación</th><th class="n">Cant.</th></tr>
       ${r.stock.map(s => `<tr><td>${esc(s.u)}${s.e !== 'DISPONIBLE' ? ' <span class="badge ' + esc(s.e) + '">' + esc(EST[s.e]) + '</span>' : ''}<br><small class="meta">${esc(s.a)}${cargosDe(p.c)[s.u] ? ' · 👤 ' + esc(cargosDe(p.c)[s.u]) : ''}</small></td><td class="n">${fmtN(s.q)}</td></tr>`).join('') || '<tr><td colspan="2" class="meta">Sin stock</td></tr>'}</table>
@@ -1917,7 +1948,7 @@ function resumenConta(r){
 }
 function notasConta(z){
   return ['Productos en soles, sin IGV. Máquinas y vehículos en dólares: el costo de compra es el de la factura, con IGV.',
-    `Costo "Referencial": estimado con precio de mercado o de lista, sin comprobante propio. Son ${z.ref} productos por ${money(z.vref)}${z.mref ? ` y ${z.mref} máquinas` : ''}.`,
+    `${z.ref} productos (${money(z.vref)})${z.mref ? ` y ${z.mref} máquinas` : ''} tienen costo estimado con precio de mercado o de lista.`,
     `Sin costo registrado: ${z.sin} productos y ${z.msin} máquinas o vehículos. Suman cero.`];
 }
 const fechaPe = f => String(f || '').slice(0, 10).split('-').reverse().join('/');
@@ -1927,7 +1958,8 @@ function libroConta(r){
   const pon = (ws, col, fila, v, fm, f) => { const c = {t: 'n', v: v, z: fm}; if (f) c.f = f; ws[U.encode_cell({c: col, r: fila - 1})] = c; };
   /* 1 Resumen */
   const nI = r.items.length, nM = r.maq.length, a = cab('Inventario valorizado · resumen').concat([['Familia', 'Productos', 'Valor S/ sin IGV']], z.fam.map(x => [x.f, x.n, x.v]), [['TOTAL', nI, z.total], [],
-    ['Máquinas y vehículos', 'Cantidad', 'Costo de compra US$', 'Valor actual US$']], z.maq.map(x => [x.g, x.n, x.cu, x.va]), [['TOTAL', nM, 0, 0], [], ['Notas']], notasConta(z).map(t => [t]));
+    ['Máquinas y vehículos', 'Cantidad', 'Costo de compra US$', 'Valor actual US$']], z.maq.map(x => [x.g, x.n, x.cu, x.va]), [['TOTAL', nM, 0, 0], [], ['Notas']], notasConta(z).map(t => [t]), [[], ['Para corregir: llena solo las columnas amarillas de Inventario y de Máquinas y vehículos. Lo demás está bloqueado.'],
+    ['Escribe el precio en UNA de las dos columnas (sin IGV o con IGV). Si la cantidad está mal, anótalo en Observación.'], ['Guarda el archivo con el mismo formato (.xlsx) y devuélvelo: se carga con Importar archivo.']]);
   const w1 = hoja('Resumen', a, [34, 12, 22, 20]), f1 = 6, fT = f1 + z.fam.length, m1 = fT + 3, mT = m1 + z.maq.length;
   z.fam.forEach((x, i) => pon(w1, 2, f1 + i, x.v, S2, `SUMIF(Inventario!$D$6:$D$${5 + nI},A${f1 + i},Inventario!$I$6:$I$${5 + nI})`));
   pon(w1, 1, fT, nI, '0', `SUM(B${f1}:B${fT - 1})`); pon(w1, 2, fT, z.total, S2, `SUM(C${f1}:C${fT - 1})`);
@@ -1935,16 +1967,16 @@ function libroConta(r){
   pon(w1, 1, mT, nM, '0', `SUM(B${m1}:B${mT - 1})`);
   [['cu', 2, 'C'], ['va', 3, 'D']].forEach(k => pon(w1, k[1], mT, z.maq.reduce((s, x) => s + x[k[0]], 0), S2, `SUM(${k[2]}${m1}:${k[2]}${mT - 1})`));
   /* 2 Inventario */
-  const w2 = hoja('Inventario', cab('Inventario valorizado de productos').concat([['N°', 'Código', 'Descripción', 'Familia', 'Marca', 'Unidad', 'Cantidad', 'Costo unit. S/ sin IGV', 'Valor S/ sin IGV', 'Costo']],
-    r.items.map((i, k) => [k + 1, i.c, i.d, i.fam, i.mar, i.u, i.q, i.cp, i.v, i.b]), [['', '', 'TOTAL', '', '', '', '', '', z.total, '']]), [6, 11, 70, 24, 18, 9, 11, 20, 18, 13]);
+  const w2 = hoja('Inventario', cab('Inventario valorizado de productos').concat([['N°', 'Código', 'Descripción', 'Familia', 'Marca', 'Unidad', 'Cantidad', 'Costo unit. S/ sin IGV', 'Valor S/ sin IGV', 'Precio corregido SIN IGV S/', 'Precio corregido CON IGV S/', 'N° de factura', 'Observación']],
+    r.items.map((i, k) => [k + 1, i.c, i.d, i.fam, i.mar, i.u, i.q, i.cp, i.v]), [['', '', 'TOTAL', '', '', '', '', '', z.total]]), [6, 11, 60, 24, 18, 9, 11, 14, 14, 16, 16, 18, 36]);
   r.items.forEach((i, k) => { const n = 6 + k; pon(w2, 6, n, i.q, Q); pon(w2, 7, n, i.cp, '#,##0.00##'); pon(w2, 8, n, i.v, S2, `ROUND(G${n}*H${n},2)`); });
-  pon(w2, 8, 6 + nI, z.total, S2, `SUM(I6:I${5 + nI})`); w2['!autofilter'] = {ref: `A5:J${5 + nI}`};
+  pon(w2, 8, 6 + nI, z.total, S2, `SUM(I6:I${5 + nI})`); w2['!autofilter'] = {ref: `A5:M${5 + nI}`};
   /* 3 Máquinas */
-  const w3 = hoja('Máquinas y vehículos', cab('Máquinas y vehículos').concat([['N°', 'Código', 'Descripción', 'Tipo', 'Marca', 'Modelo', 'Serie', 'Fecha de compra', 'Proveedor', 'Factura', 'Costo de compra US$', 'Depreciación %', 'Valor actual US$', 'Costo']],
-    r.maq.map((m, k) => [k + 1, m.c, m.n, m.tipo, m.mar, m.mod, m.ser, fechaPe(m.fc), m.prov, m.fac, m.cu || '', m.dep || '', m.va || m.dep ? m.va : '', m.b]), [['', '', 'TOTAL']]), [6, 10, 60, 18, 18, 28, 22, 15, 34, 26, 20, 14, 17, 13]);
+  const w3 = hoja('Máquinas y vehículos', cab('Máquinas y vehículos').concat([['N°', 'Código', 'Descripción', 'Tipo', 'Marca', 'Modelo', 'Serie', 'Fecha de compra', 'Proveedor', 'Factura', 'Costo de compra US$', 'Depreciación %', 'Valor actual US$', 'Costo corregido US$', 'N° de factura', 'Observación']],
+    r.maq.map((m, k) => [k + 1, m.c, m.n, m.tipo, m.mar, m.mod, m.ser, fechaPe(m.fc), m.prov, m.fac, m.cu || '', m.dep || '', m.va || m.dep ? m.va : '']), [['', '', 'TOTAL']]), [6, 10, 60, 18, 18, 28, 22, 15, 34, 26, 20, 14, 17, 16, 18, 36]);
   r.maq.forEach((m, k) => { if (m.cu) pon(w3, 10, 6 + k, m.cu, S2); if (m.va || m.dep){ pon(w3, 11, 6 + k, m.dep, '0.0#'); pon(w3, 12, 6 + k, m.va, S2); } });
   [['cu', 10, 'K'], ['va', 12, 'M']].forEach(k => pon(w3, k[1], 6 + nM, z.maq.reduce((s, x) => s + x[k[0]], 0), S2, `SUM(${k[2]}6:${k[2]}${5 + nM})`));
-  w3['!autofilter'] = {ref: `A5:N${5 + nM}`};
+  w3['!autofilter'] = {ref: `A5:P${5 + nM}`};
   return wb;
 }
 async function inventarioContaduria(excel){
@@ -1953,20 +1985,22 @@ async function inventarioContaduria(excel){
     const r = await api('inventarioContable'), z = resumenConta(r), n = 'Inventario valorizado ' + fechaPe(r.fecha).replace(/\//g, '-');
     if (excel){
       if (typeof XLSX === 'undefined') await cargarScript(LIB_XLSX);
-      bajarBlob(new Blob([XLSX.write(libroConta(r), { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), n + '.xlsx');
+      let buf = XLSX.write(libroConta(r), { bookType: 'xlsx', type: 'array' });
+      try { buf = await estiloConta(buf, r); } catch(e){ toast('Sin conexión para darle formato: se baja sin colores ni bloqueo.', true); }
+      bajarBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), n + '.xlsx');
       return toast('⬇️ Excel descargado: <b>' + esc(n) + '.xlsx</b>');
     }
     const us = v => v ? 'US$ ' + fmtN(v) : '—', gr = {}; r.items.forEach(i => (gr[i.fam] = gr[i.fam] || []).push(i));
     imprimir(IC_CSS + `<div class="ic"><h1>Grupo SURFACE · Inventario valorizado</h1><div class="sub">Al ${fechaPe(r.fecha)} · ${r.items.length} productos · ${money(z.total)} sin IGV</div>
       <table><colgroup><col style="width:15mm"><col><col style="width:22mm"><col style="width:20mm"><col style="width:20mm"><col style="width:22mm"></colgroup>
       <thead><tr><th>Código</th><th>Descripción</th><th>Marca</th><th class="n">Cantidad</th><th class="n">Costo unit.</th><th class="n">Valor</th></tr></thead>
-      <tbody>${z.fam.map(f => `<tr class="g"><td colspan="5">${esc(f.f)} · ${f.n}</td><td class="n">${money(f.v)}</td></tr>` + gr[f.f].map(i => `<tr><td>${esc(i.c)}</td><td>${esc(i.d)}</td><td>${esc(i.mar)}</td><td class="n">${fmtN(i.q)} ${esc(i.u)}</td><td class="n">${i.cp ? money(i.cp) + (i.b === 'Referencial' ? ' *' : '') : '—'}</td><td class="n">${i.v ? money(i.v) : '—'}</td></tr>`).join('')).join('')}
+      <tbody>${z.fam.map(f => `<tr class="g"><td colspan="5">${esc(f.f)} · ${f.n}</td><td class="n">${money(f.v)}</td></tr>` + gr[f.f].map(i => `<tr><td>${esc(i.c)}</td><td>${esc(i.d)}</td><td>${esc(i.mar)}</td><td class="n">${fmtN(i.q)} ${esc(i.u)}</td><td class="n">${i.cp ? money(i.cp) : '—'}</td><td class="n">${i.v ? money(i.v) : '—'}</td></tr>`).join('')).join('')}
       <tr class="g"><td colspan="5">TOTAL PRODUCTOS (S/ sin IGV)</td><td class="n">${money(z.total)}</td></tr></tbody></table>
       <table style="margin-top:8px"><colgroup><col style="width:15mm"><col><col style="width:22mm"><col style="width:30mm"><col style="width:22mm"><col style="width:22mm"></colgroup>
       <thead><tr><th>Código</th><th>Máquinas y vehículos</th><th>Compra</th><th>Factura</th><th class="n">Costo</th><th class="n">Valor actual</th></tr></thead>
-      <tbody>${r.maq.map(m => `<tr><td>${esc(m.c)}</td><td>${esc(m.n)}</td><td>${esc(fechaPe(m.fc))}</td><td>${esc(m.fac)}</td><td class="n">${us(m.cu)}${m.b === 'Referencial' ? ' *' : ''}</td><td class="n">${m.va || m.dep ? 'US$ ' + fmtN(m.va) : '—'}</td></tr>`).join('')}
+      <tbody>${r.maq.map(m => `<tr><td>${esc(m.c)}</td><td>${esc(m.n)}</td><td>${esc(fechaPe(m.fc))}</td><td>${esc(m.fac)}</td><td class="n">${us(m.cu)}</td><td class="n">${m.va || m.dep ? 'US$ ' + fmtN(m.va) : '—'}</td></tr>`).join('')}
       <tr class="g"><td colspan="4">TOTAL MÁQUINAS Y VEHÍCULOS (US$)</td>${['cu', 'va'].map(k => `<td class="n">${us(Math.round(z.maq.reduce((s, x) => s + x[k], 0) * 100) / 100)}</td>`).join('')}</tr></tbody></table>
-      <div class="sub" style="margin-top:6px">* Costo referencial.<br>${notasConta(z).map(esc).join('<br>')}</div></div>`);
+      <div class="sub" style="margin-top:6px">${notasConta(z).map(esc).join('<br>')}</div></div>`);
   } catch(e){ toast('⚠️ ' + esc(e.message), true); }
 }
 /* v2.23: un solo botón de inventario · v2.27: con tres opciones */
@@ -1974,7 +2008,7 @@ let INV_MODO = 'R';
 function modoInventario(m){
   INV_MODO = m; $('invR').classList.toggle('on', m === 'R'); $('invC').classList.toggle('on', m === 'C'); $('invF').classList.toggle('on', m === 'F');
   $('icFiltro').classList.toggle('oculto', m !== 'C'); if (m === 'C') opcionesInventario();
-  $('invAyuda').textContent = m === 'F' ? 'Para informes financieros: cantidad, costo y valor de cada producto, más máquinas y vehículos. No muestra préstamos, estados, ubicaciones ni proyectos.' : m === 'R' ? 'Resumen por almacén en una sola hoja A4: familias, valor y productos principales. Incluye lo prestado.'
+  $('invAyuda').textContent = m === 'F' ? 'Para informes financieros: cantidad, costo y valor de cada producto, más máquinas y vehículos. El Excel trae columnas amarillas para corregir precios; se devuelve por Importar archivo en el Sheet.' : m === 'R' ? 'Resumen por almacén en una sola hoja A4: familias, valor y productos principales. Incluye lo prestado.'
     : 'Producto por producto, agrupado por ubicación. Con “Todo el inventario” salen al final los prestados y las máquinas.';
 }
 function sacarInventario(excel){ return INV_MODO === 'F' ? inventarioContaduria(excel) : INV_MODO === 'C' ? inventarioCompleto(excel) : inventarioA4(excel); }
@@ -2327,6 +2361,167 @@ async function generarEtiquetas(){
 }
 
 
+/* ================= v2.28 · Activos fijos, responsables y costos de proyectos ================= */
+const GR_AF = [['pc', '💻', 'Computadoras y oficina'], ['tv', '📺', 'Televisores, audio y luces'], ['mob', '🪑', 'Muebles'], ['her', '🔧', 'Herramientas'], ['dec', '🪴', 'Decoración y exhibición'], ['otr', '📦', 'Otros']];
+function grupoAF(x){
+  if (/^(televisor|tv|pantalla.*|parlantes?|audífonos|controlador dmx|trípode|cámara|webcam|accesorio de video|cable de (audio|video)|iluminación|monitor profesional)$/i.test(x.cla) || x.fam === 'Iluminación') return 'tv';
+  if (x.fam === 'Tecnología') return 'pc';
+  if (x.fam === 'Mobiliario') return 'mob';
+  if (x.fam === 'Herramientas') return 'her';
+  if (/^Marketing/i.test(x.fam)) return 'dec';
+  return 'otr';
+}
+const fotoAF = c => typeof fotoDe === 'function' ? fotoDe(c) : '';
+const HAY_FOTOS = typeof fotoDe === 'function';
+/** '' = menú de Activos · 'M' = máquinas · 'F' = activos fijos */
+function abrirActivos(k){
+  S.actTab = k;
+  $('actTit').textContent = k === 'M' ? 'Máquinas y vehículos' : k === 'F' ? 'Activos fijos' : 'Activos';
+  vis('actMenu', !k); vis('actVolver', !!k); vis('actMaq', k === 'M'); vis('actFij', k === 'F');
+  if (k === 'F') cargarActivos(); else cargarMaquinas();
+  window.scrollTo(0, 0);
+}
+function volverActivos(){
+  if (S.actTab === 'F' && S.af && S.af.g){ S.af = null; pintarActivos(); window.scrollTo(0, 0); }
+  else abrirActivos('');
+}
+async function cargarActivos(){
+  const box = $('actFij'); if (S.afLista) pintarActivos(); else box.innerHTML = '<div class="card ayuda">Cargando…</div>';
+  try { await rapida('activosFijos', [], l => { S.afLista = l; pintarActivos(); }); }
+  catch(e){ box.innerHTML = `<div class="card aviso error">${/no permitida/.test(e.message) ? 'Falta pegar el Code.gs v2.28 en Apps Script.' : esc(e.message)}</div>`; }
+}
+const cantAF = x => x.lug.reduce((s, l) => s + l.q, 0) + x.uso.reduce((s, l) => s + l.q, 0);
+const respAF = x => [...new Set(x.lug.map(l => l.resp).filter(Boolean))];
+function filtrarAF(){
+  const F = S.af, t = norm(F.txt).split(/\s+/).filter(Boolean);
+  return S.afLista.filter(x => (F.g === '*' || grupoAF(x) === F.g) && (!F.ub || x.lug.some(l => l.ub === F.ub)) &&
+    (!F.v || (F.v === 'F' || F.v === 'P' ? x.af === F.v : F.v === 'uso' ? x.uso.length : F.v === 'rev' ? x.lug.some(l => l.e === 'REVISION') : F.v === 'foto' ? !fotoAF(x.c) : F.v === 'resp' ? x.af === 'F' && x.lug.length && !x.lug.some(l => l.resp) : true)) &&
+    (!t.length || (n => t.every(w => n.indexOf(w) >= 0))(norm([x.d, x.c, x.cla, x.mar, respAF(x).join(' '), x.uso.map(u => u.resp + ' ' + u.pry).join(' ')].join(' ')))));
+}
+function abrirGrupoAF(g){ S.af = {g: g, ub: '', v: '', txt: '', n: 60}; pintarActivos(); window.scrollTo(0, 0); }
+function estadoAF(x){
+  const r = respAF(x), l = [];
+  const disp = x.lug.filter(z => z.e === 'DISPONIBLE').reduce((s, z) => s + z.q, 0), rev = x.lug.filter(z => z.e === 'REVISION').reduce((s, z) => s + z.q, 0);
+  if (x.af === 'F'){ if (x.lug.length) l.push('🔒 ' + (r.length ? 'Asignado a ' + r.join(', ') : 'Uso fijo · sin responsable')); }
+  else if (disp) l.push('🟢 ' + fmtN(disp) + ' disponible' + (disp > 1 ? 's' : '') + (r.length ? ' · 👤 ' + r.join(', ') : ''));
+  x.uso.forEach(u => l.push('🤝 ' + fmtN(u.q) + ' con ' + (u.resp || u.pry || 'alguien')));
+  if (rev) l.push('🔧 ' + fmtN(rev) + ' en revisión');
+  return l.length ? l : ['Sin existencias'];
+}
+function pintarActivos(){
+  const box = $('actFij'), L = S.afLista; if (!box || !L) return;
+  const val = l => l.reduce((s, x) => s + cantAF(x) * (x.cp || 0), 0);
+  if (!S.af || !S.af.g){
+    const bt = (g, i, t, l) => `<button class="repbtn" onclick="abrirGrupoAF('${g}')"><b>${i}</b><span>${t}</span><small>${l.length} · ${money(val(l))}</small></button>`;
+    box.innerHTML = `<div class="ayuda" style="margin:0 0 10px">Elige un grupo. Aquí no salen las máquinas ni los vehículos.</div><div class="repmenu">` +
+      GR_AF.map(g => [g, L.filter(x => grupoAF(x) === g[0])]).filter(z => z[1].length).map(z => bt(z[0][0], z[0][1], z[0][2], z[1])).join('') + bt('*', '🗂️', 'Ver todos', L) + '</div>';
+    return;
+  }
+  const F = S.af, g = GR_AF.find(z => z[0] === F.g) || ['*', '🗂️', 'Todos los activos'], l = filtrarAF(), ubs = [...new Set(L.reduce((a, x) => a.concat(x.lug.map(z => z.ub)), []))].sort();
+  const op = (v, t) => `<option value="${esc(v)}"${F.v === v ? ' selected' : ''}>${t}</option>`;
+  box.innerHTML = `<div class="card"><h3 style="margin:0">${g[1]} ${esc(g[2])}</h3>
+    <div class="meta" style="margin:4px 0 8px"><b style="color:#fff">${l.length}</b> activos · <b style="color:#fff">${fmtN(l.reduce((s, x) => s + cantAF(x), 0))}</b> unidades · <b style="color:#fff">${money(val(l))}</b> sin IGV</div>
+    <input id="afTxt" placeholder="Buscar nombre, código o responsable" autocomplete="off" value="${esc(F.txt)}" oninput="clearTimeout(S.tAf);S.tAf=setTimeout(()=>{S.af.txt=$('afTxt').value;S.af.n=60;pintarActivos();const i=$('afTxt');i.focus();i.setSelectionRange(i.value.length,i.value.length)},300)">
+    <div class="fila" style="margin-top:8px"><select onchange="S.af.ub=this.value;S.af.n=60;pintarActivos()"><option value="">Todas las zonas</option>${ubs.map(u => `<option value="${esc(u)}"${F.ub === u ? ' selected' : ''}>${esc(zonaNombre(u))}</option>`).join('')}</select>
+      <select onchange="S.af.v=this.value;S.af.n=60;pintarActivos()">${op('', 'Todos')}${op('F', '🔒 De uso fijo')}${op('P', '🔁 Prestables')}${op('uso', '🤝 Prestados ahora')}${op('rev', '🔧 En revisión')}${op('resp', '👤 Uso fijo sin responsable')}${HAY_FOTOS ? op('foto', '📷 Sin foto') : ''}</select></div>
+    <div class="acciones"><button class="btn sm" onclick="activosPDF()">🖨️ PDF${HAY_FOTOS ? ' con fotos' : ''}</button><button class="btn sm" onclick="activosExcel()">⬇️ Excel</button></div></div>
+    <div class="afgrid">${l.slice(0, F.n).map(x => { const f = fotoAF(x.c); return `<div class="afcard" data-c="${esc(x.c)}" onclick="verActivo(this.dataset.c)">
+      ${HAY_FOTOS ? `<div class="im">${f ? `<img src="${f}" alt="" loading="lazy">` : '📷'}</div>` : ''}
+      <div class="tx"><div class="cd">${esc(x.c)} · ${esc(x.lug.map(z => z.ub).filter((u, i, a) => a.indexOf(u) === i).join(', ') || 'fuera')}</div><div class="ds">${esc(x.d)}</div>
+      ${estadoAF(x).map(t => `<div class="es">${esc(t)}</div>`).join('')}<div class="cd">${cantAF(x) > 1 ? fmtN(cantAF(x)) + ' ' + esc(x.u) + ' · ' : ''}${x.cp ? money(cantAF(x) * x.cp) : 'sin costo'}</div></div></div>`; }).join('') || '<div class="ayuda">Nada con esos filtros.</div>'}</div>
+    ${l.length > F.n ? `<button class="btn big" onclick="S.af.n+=60;pintarActivos()">Ver más (${l.length - F.n})</button>` : ''}`;
+}
+function verActivo(c){ S.yAf = window.scrollY; S.desdeAf = c; ir('vConsultar'); $('qCodigo').value = c; consultar(c); }
+function volverDeActivo(){ const y = S.yAf || 0; S.desdeAf = null; ir('vMaquinas'); abrirActivos('F'); setTimeout(() => window.scrollTo(0, y), 60); }
+function filasAF(){ return filtrarAF().map(x => [x.c, x.d, x.mar, x.cla, x.af === 'F' ? 'De uso fijo' : 'Prestable', x.lug.map(z => z.ub + (x.lug.length > 1 ? ' (' + fmtN(z.q) + ')' : '')).join(', '), respAF(x).join(', '),
+  x.uso.map(u => fmtN(u.q) + ' con ' + [u.resp, u.pry].filter(Boolean).join(' · ')).join('; '), x.ef, cantAF(x), x.cp || 0, Math.round(cantAF(x) * (x.cp || 0) * 100) / 100]); }
+function activosExcel(){ exportar('Activos fijos · ' + ((GR_AF.find(z => z[0] === S.af.g) || [])[2] || 'Todos'), ['Código', 'Descripción', 'Marca', 'Clase', 'Tipo', 'Ubicación', 'Responsable', 'Prestado', 'Estado físico', 'Cantidad', 'Costo unit. sin IGV', 'Valor sin IGV'], filasAF()); }
+function activosPDF(){
+  const l = filtrarAF(); if (!l.length) return toast('No hay nada que imprimir.', true);
+  imprimir(IC_CSS + `<style>.ic img{height:16mm;max-width:22mm;object-fit:contain}</style><div class="ic"><h1>Grupo SURFACE · Activos fijos · ${esc((GR_AF.find(z => z[0] === S.af.g) || [])[2] || 'Todos')}</h1>
+    <div class="sub">${new Date().toLocaleDateString('es-PE')} · ${l.length} activos · ${money(l.reduce((s, x) => s + cantAF(x) * (x.cp || 0), 0))} sin IGV${S.af.ub ? ' · ' + esc(zonaNombre(S.af.ub)) : ''}</div>
+    <table><colgroup>${HAY_FOTOS ? '<col style="width:24mm">' : ''}<col style="width:16mm"><col><col style="width:24mm"><col style="width:42mm"><col style="width:14mm"><col style="width:20mm"></colgroup><thead><tr>${HAY_FOTOS ? '<th>Foto</th>' : ''}<th>Código</th><th>Descripción</th><th>Ubicación</th><th>Situación</th><th class="n">Cant.</th><th class="n">Valor</th></tr></thead><tbody>` +
+    l.map(x => { const f = fotoAF(x.c); return `<tr>${HAY_FOTOS ? `<td>${f ? `<img src="${f}">` : ''}</td>` : ''}<td>${esc(x.c)}</td><td>${esc(x.d)}</td><td>${esc(x.lug.map(z => z.ub).filter((u, i, a) => a.indexOf(u) === i).join(', '))}</td><td>${estadoAF(x).map(t => esc(t.replace(/^[^\wÁ-ú]+/, ''))).join('<br>')}</td><td class="n">${fmtN(cantAF(x))}</td><td class="n">${x.cp ? money(cantAF(x) * x.cp) : '—'}</td></tr>`; }).join('') + '</tbody></table></div>');
+}
+/* Un activo fijo no se gasta; el de uso fijo tampoco se presta */
+function activoNoSale(p, tipo){
+  if (p && p.af === 'F' && (tipo === 'SALIDA' || tipo === 'PRESTAMO')) return p.c + ' es activo fijo de uso interno: no sale ni se presta. Si cambia de lugar usa Traslado; si se malogró o perdió, Baja.';
+  if (p && p.af === 'P' && tipo === 'SALIDA') return p.c + ' es activo fijo: no se gasta. Usa En uso (préstamo) para que vuelva, o Baja si salió para siempre.';
+  return '';
+}
+function pintarAvisoAF(){
+  const el = $('avisoAF'); if (!el) return;
+  const t = activoNoSale(S.prod, S.tipo); el.classList.toggle('oculto', !t); if (!t) return;
+  el.innerHTML = '🔒 ' + esc(t) + `<div class="acciones">${S.prod.af === 'P' ? '<button class="btn sm pri" onclick="setTipo(\'PRESTAMO\')">🤝 Pasar a En uso</button>' : S.operario ? '' : '<button class="btn sm pri" onclick="setTipo(\'TRASLADO\')">🔁 Pasar a Traslado</button>'}</div>`;
+}
+const htmlTipoAF = p => p.af ? `<div class="meta" style="margin-top:4px">${p.af === 'F' ? '🔒 <b style="color:#fff">Activo fijo de uso interno</b> · no sale ni se presta' : '🔁 <b style="color:#fff">Activo fijo prestable</b> · sale como En uso y vuelve'}</div>` : '';
+/* ----- Responsables para elegir ----- */
+const claveP = t => norm(t).trim().replace(/\s+/g, ' ').replace(/^(sr|sra)\.? /, '');
+function pintarResponsables(){
+  const d = $('dlResp'); if (d) d.innerHTML = (S.responsables || []).map(x => `<option value="${esc(x)}"></option>`).join('');
+  ['prResp', 'dtResp', 'mqResp', 'resp'].forEach(i => { if ($(i)) $(i).setAttribute('list', i === 'resp' && S.tipo === 'ENTRADA' ? '' : 'dlResp'); });
+}
+/** Devuelve el nombre como está en la lista; si es nuevo pregunta. null = canceló */
+function personaOk(v){
+  v = String(v || '').trim().replace(/\s+/g, ' '); const l = S.responsables || []; if (!v || !l.length) return v;
+  const h = l.find(x => claveP(x) === claveP(v)); if (h) return h;
+  const par = l.filter(x => claveP(v).split(' ').some(w => w.length > 2 && claveP(x).split(' ').indexOf(w) >= 0)).slice(0, 4);
+  if (!window.confirm(`“${v}” no está en la lista de responsables.` + (par.length ? '\n\nParecidos: ' + par.join(', ') : '') + '\n\nAceptar = es una persona nueva\nCancelar = corregir el nombre')) return null;
+  l.push(v); l.sort((a, b) => a.localeCompare(b)); S.responsables = l; pintarResponsables(); return v;
+}
+/* ----- Precio corregido → costos de proyectos ----- */
+async function preguntarProyectos(c, antes, nuevo){
+  if (!(nuevo > 0) || Math.abs(antes - nuevo) < 0.00005) return;
+  try {
+    const lista = [{c: c, antes: antes, nuevo: nuevo}], r = await api('impactoProyectos', lista); if (!r.prys.length) return;
+    S.costoLista = lista;
+    $('cpCuerpo').innerHTML = `<div class="ayuda">${esc(c)} pasó de <b>${money(antes)}</b> a <b>${money(nuevo)}</b> sin IGV. Estos proyectos ya lo habían usado con otro costo. Marca en cuáles se corrige.</div>` +
+      r.prys.map(x => `<label class="item" style="display:flex;gap:10px;align-items:center;margin:0;color:#fff"><input type="checkbox" class="cpPry" style="width:auto" value="${esc(x.c)}"${/cerrado/i.test(x.est) ? '' : ' checked'}>
+        <span style="flex:1">${esc(x.c)} · ${esc(x.n)}${/cerrado/i.test(x.est) ? ' <small class="meta">(cerrado)</small>' : ''}</span><span style="white-space:nowrap">${money(x.antes)} → <b>${money(x.nuevo)}</b></span></label>`).join('') +
+      (r.confirmados ? `<div class="ayuda">${r.confirmados} salida(s) con costo confirmado no se tocan.</div>` : '') +
+      '<label style="margin-top:10px"><input type="checkbox" id="cpConf" style="width:auto;margin-right:8px">En los que no marco, dejar el costo como confirmado</label>';
+    abrirModal('mCostos');
+  } catch(e){ toast('El precio se guardó, pero no se revisaron los proyectos: ' + esc(e.message), true); }
+}
+async function guardarCostosPry(){
+  if (S.ocupado) return; S.ocupado = true;
+  try {
+    const si = [...document.querySelectorAll('.cpPry')].filter(x => x.checked).map(x => x.value);
+    const r = await api('aplicarCostosProyectos', S.costoLista, si, $('cpConf').checked);
+    cerrarModal('mCostos'); toast(r.actualizados ? '✅ ' + r.actualizados + ' salida(s) de proyectos con el costo corregido.' : 'Los proyectos quedaron con el costo que tenían.');
+  } catch(e){ toast('⚠️ ' + esc(e.message), true); }
+  finally { S.ocupado = false; }
+}
+/* ----- Excel de Contaduría: columnas amarillas para corregir, lo demás bloqueado ----- */
+const LIB_EXCELJS = [WEB + 'cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js', WEB + 'cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'];
+async function estiloConta(buf, r){
+  if (typeof ExcelJS === 'undefined') await cargarScript(LIB_EXCELJS);
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf);
+  const claro = {style: 'thin', color: {argb: 'FFD9D9D9'}}, borde = {top: claro, bottom: claro, left: claro, right: claro};
+  const hojas = [['Resumen', 0, 0, 0], ['Inventario', r.items.length, 9, 13], ['Máquinas y vehículos', r.maq.length, 13, 16]];
+  for (const [n, filas, base, fin] of hojas){
+    const ws = wb.getWorksheet(n);
+    ws.eachRow(f => f.eachCell(c => { c.style = Object.assign({}, c.style); c.font = {name: 'Arial', size: 10}; }));   /* copia: ExcelJS comparte el estilo entre celdas */
+    ws.getCell('A1').font = {name: 'Arial', size: 14, bold: true}; ws.getCell('A2').font = {name: 'Arial', size: 11, bold: true};
+    const cab = f => ws.getRow(f).eachCell(c => { const am = fin && c.col > base; c.font = {name: 'Arial', size: 10, bold: true, color: {argb: am ? 'FF000000' : 'FFFFFFFF'}}; c.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: am ? 'FFFFD966' : 'FF4F10E6'}}; c.alignment = {vertical: 'middle', wrapText: true}; });
+    cab(5);
+    if (!fin){ ws.eachRow((f, k) => { const t = String(f.getCell(1).value || ''); if (t === 'Máquinas y vehículos') cab(k); if (t === 'TOTAL' || t === 'Notas') f.eachCell(c => { c.font = {name: 'Arial', size: 10, bold: true}; }); }); }
+    else {
+      ws.getRow(5).height = 32; ws.views = [{state: 'frozen', xSplit: 3, ySplit: 5}];
+      for (let i = 6; i < 6 + filas; i++) for (let c = 1; c <= fin; c++){
+        const x = ws.getCell(i, c); x.border = borde;
+        if (c > base){
+          x.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FFFFF9DB'}}; x.protection = {locked: false}; x.font = {name: 'Arial', size: 10};
+          if (c === base + 1 || (base === 9 && c === 11)){ x.numFmt = '#,##0.00##'; x.dataValidation = {type: 'decimal', operator: 'greaterThanOrEqual', formulae: [0], allowBlank: true, showErrorMessage: true, errorTitle: 'Solo números', error: 'Escribe solo el número, sin S/ ni letras.'}; }
+          else x.numFmt = '@';
+        }
+      }
+      ws.getRow(6 + filas).eachCell(c => { c.font = {name: 'Arial', size: 10, bold: true}; });
+    }
+    await ws.protect('', {selectLockedCells: true, selectUnlockedCells: true, formatColumns: true, formatRows: true, autoFilter: true, sort: false});
+  }
+  return wb.xlsx.writeBuffer();
+}
 /* ================= Máquinas y mantenimiento ================= */
 const EST_MAQ = {OPERATIVA:'🟢 Operativa', MANTENIMIENTO:'🟡 En mantenimiento', AVERIADA:'🔴 Averiada', BAJA:'⚫ De baja'};
 const ST_PLAN = {VENCIDO:'Vencido', PROXIMO:'Próximo', AL_DIA:'Al día', INACTIVO:'Inactivo'};
@@ -2360,6 +2555,7 @@ async function cargarMaquinas(){
 }
 function pintarMant(r){
   S.mant = r; S.maqDet = r.det || {};
+  if ($('actNMaq')){ const n = r.alertas.planes.length, a = r.maquinas.filter(m => m.est !== 'BAJA').length; $('actNMaq').innerHTML = a + ' en total' + (n ? ` · <b style="display:inline;font-size:inherit;color:var(--warn)">⏰ ${n} mantenimiento${n > 1 ? 's' : ''} por hacer</b>` : ''); }
     const al = r.alertas;
     $('mAlertas').innerHTML = al.planes.length ? `<div class="card ${al.planes.some(p => p.st === 'VENCIDO') ? 'alerta-roja' : 'alerta-ambar'}"><h3>⏰ Mantenimientos por hacer (${al.planes.length})</h3>${al.planes.map(htmlAlertaPlan).join('')}</div>` : '';
     $('mAbiertas').innerHTML = r.abiertas.length ? `<div class="card"><h3>🔧 Órdenes en curso (${r.abiertas.length})</h3>${r.abiertas.map(htmlOrdenAbierta).join('')}</div>` : '';
@@ -2521,7 +2717,7 @@ async function guardarOrden(){
     const o = await api('abrirOrden', {maquina: $('otMaq').value, tipo: S.tipoOT, plan: S.tipoOT === 'PREVENTIVO' ? $('otPlan').value : '',
       falla: $('otFalla').value, responsable: $('otResp').value, externo: $('otExt').checked, inicio: $('otIni').value});
     cerrarModal('mOT'); toast(`✅ Orden ${esc(o.id)} abierta. La máquina quedó ${S.tipoOT === 'CORRECTIVO' ? 'averiada' : 'en mantenimiento'}.`);
-    ir('vMaquinas');
+    ir('vMaquinas'); abrirActivos('M');
   } catch(e){ toast('⚠️ ' + esc(e.message), true); }
   finally { S.ocupado = false; }
 }

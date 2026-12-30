@@ -5,10 +5,10 @@
  * en segundo plano. Sin señal, espera y se sube solo cuando vuelve.
  */
 const API_URL = 'https:' + String.fromCharCode(47, 47) + 'script.google.com/macros/s/AKfycbyXNamoz37LfEsn67XloeSKID490RBDJtJO9ZrYTswXYtp4bqABtJDuyFGOwMFijaoVLA/exec';
-const APP_VER = '2.27';
+const APP_VER = '2.28';
 const OFF = { en: true, snap: null, ST: {}, TOT: {}, FOTOS: {}, FT: {}, DET: {}, cola: [], sinc: false, tSnap: 0, dispositivo: '', timer: null };
 const LECTURAS = ['historial', 'porEstado', 'stockBajo', 'pendientes', 'listaProyectos', 'resumenProyecto', 'kardex',
-                  'listaKardex', 'resumenInicio', 'resumenProyectos', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'inventarioResumen', 'inventarioContable', 'cargosResponsables', 'consumoMensual', 'reporteBajas', 'listaOC', 'sinMovimiento'];
+                  'listaKardex', 'resumenInicio', 'resumenProyectos', 'listaMantenimiento', 'detalleMaquina', 'consumoArea', 'inventarioResumen', 'inventarioContable', 'activosFijos', 'cargosResponsables', 'consumoMensual', 'reporteBajas', 'listaOC', 'sinMovimiento'];
 
 /* ---------- Guardado en el celular ---------- */
 function lsGet(k){ try { const v = localStorage.getItem('inv3_' + k); return v ? JSON.parse(v) : null; } catch(e){ return null; } }
@@ -156,6 +156,7 @@ function registrarOffline(m){
   if (!p) throw new Error('El código ' + m.codigo + ' no está registrado.');
   const ubs = ubicTodas(), ub = String(m.ubicacion || '').trim();
   if (!ubs.some(x => x.c === ub)) throw new Error('Elige una ubicación válida.');
+  const noSale = activoNoSale(p, tipo); if (noSale) throw new Error(noSale);
   const eo = String(m.estadoOrigen || 'DISPONIBLE').toUpperCase(), ed = String(m.estadoDestino || 'DISPONIBLE').toUpperCase();
   let dest = '';
   if (tipo === 'TRASLADO'){
@@ -235,7 +236,7 @@ function crearProductoOffline(d){
   const kdx = ['NO', 'DIARIO', 'SEMANAL'].indexOf(String(d.kardex || '').toUpperCase()) >= 0 ? String(d.kardex).toUpperCase() : 'NO';
   const p = {c: tmp, d: desc, fam: fam.f, cla: String(d.clase || '').trim(), mar: String(d.marca || '').trim(), u: unidad, pres: pres, fac: fac,
              bar: bar, ubh: String(d.ubicHabitual || '').trim(), min: parseFloat(d.minimo) || 0, kdx: kdx, cp: 0, act: true,
-             notas: String(d.notas || '').trim(), tmp: true};
+             notas: String(d.notas || '').trim(), af: d.activoFijo || '', tmp: true};
   OFF.cola.push({opid: nuevoOpid(), ms: Date.now(), u: S.u, k: 'CREAR', d: d, c: tmp, p: p, m: {tipo: 'CREAR', ubicacion: p.ubh},
                  un: unidad, q: 0, efs: [], est: 'pendiente', error: ''});
   guardarCola(); programarSync(400);
@@ -311,7 +312,7 @@ function aplicarSnap(sn){
   if (!sn || !S.u) return;
   const enCola = productosEnCola().filter(p => !sn.productos.some(x => x.c === p.c));
   S.productos = sn.productos.concat(enCola); S.proyectos = sn.proyectos; S.ubicaciones = sn.ubicaciones; S.familias = sn.familias;
-  S.areas = sn.areas; S.unidades = sn.unidades; S.cfg = sn.cfg;
+  S.areas = sn.areas; S.unidades = sn.unidades; S.cfg = sn.cfg; S.responsables = sn.responsables || [];
   if (typeof aplicarRol === 'function') aplicarRol(sn);
   indexar();
   try { pintarProyectosSelect(); } catch(e){}
@@ -374,7 +375,7 @@ async function apiRapida(fn, args, pintar){
 /* v2.9: un usuario de solo consulta no puede registrar ni modificar (ni siquiera sin señal) */
 const ESCRITURAS = ['registrar', 'crearProducto', 'editarProducto', 'anular', 'recordatorio', 'crearProyecto', 'cambiarEstadoProyecto',
   'crearMaquina', 'editarMaquina', 'crearPlan', 'editarPlan', 'abrirOrden', 'cerrarOrden', 'anularOrden', 'guardarFoto', 'guardarDetalle',
-  'registrarCompraProyecto', 'registrarGastoProyecto', 'anularCompraGasto', 'cobradoProyecto', 'guardarAreaResponsable', 'activarRecordatorios', 'guardarCarta', 'guardarCargo', 'subirArchivo', 'guardarOC', 'anularOC'];
+  'registrarCompraProyecto', 'registrarGastoProyecto', 'anularCompraGasto', 'cobradoProyecto', 'guardarAreaResponsable', 'activarRecordatorios', 'guardarCarta', 'guardarCargo', 'subirArchivo', 'guardarOC', 'anularOC', 'aplicarCostosProyectos'];
 const MSG_CONSULTA = 'Tu usuario es solo de consulta: puedes ver la información, pero no registrar ni modificar.';
 async function api(fn, ...args){
   if (S.soloConsulta && ESCRITURAS.indexOf(fn) >= 0 && !(S.operario && fn === 'registrar')) throw new Error(MSG_CONSULTA);
